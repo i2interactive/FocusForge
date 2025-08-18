@@ -13,6 +13,24 @@ Meet <b><i>FocusForge</b></i> — a sleek, modern writing Python-based app built
 It’s not just a tool. It’s a challenge. Are you ready to forge your focus?
 <br>
 
+<h2<b>FEATURES:</b></h2>
+Distraction-free, modern workspace (fullscreen by default, collapsible/resizable sidebar)
+
+Focus timer with progress arc, word count, WPM, and word goals
+
+Idle Nuke: stoplight countdown (green→yellow→red), ticks, nukes text without pausing the timer
+
+Write-or-Die: bold countdown banner + PANIC SAVE; purges if you miss your target
+
+Writing Partner: Inspire prompts, Nudges, and quick Thesaurus for selections
+
+Smart saves: autosave + timestamped Panic Saves to your Documents
+
+Tunable settings for appearance, audio ticks, and behavior (grace windows, speed)
+
+Fast hotkeys: F11 fullscreen, Ctrl+S save, Ctrl+I Inspire, Ctrl+G Nudge, Ctrl+Shift+P panel, Zoom in/out/reset
+
+<h2><b>INSTALLATION:</b></h2>
 Create a virtual environment. Run FocusForge.bat.
 You'll need the latest version of Python, altgraph, pip, pyinstaller, and pyside6. 
 <br>
