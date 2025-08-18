@@ -1,7 +1,7 @@
 # FocusForge
-<img width="512" height="512" alt="andrew__troy_httpss mj runDoH716_M8hY_a_sleek_and_minimal_ico_364c6470-81e3-48f6-b2e0-5e6f148c4ca0_0 (1)" src="https://github.com/user-attachments/assets/17e6586f-b32a-4c4d-95de-dba869dfd662" />
+<h2><img width="512" height="512" alt="andrew__troy_httpss mj runDoH716_M8hY_a_sleek_and_minimal_ico_364c6470-81e3-48f6-b2e0-5e6f148c4ca0_0 (1)" src="https://github.com/user-attachments/assets/17e6586f-b32a-4c4d-95de-dba869dfd662" />
 <br>
-<img width="960" height="600" alt="Screenshot 2025-08-17 235111" src="https://github.com/user-attachments/assets/9d67d4a8-4684-44fd-bc65-f0b4b5ad1403" />
+<img width="960" height="600" alt="Screenshot 2025-08-17 235111" src="https://github.com/user-attachments/assets/9d67d4a8-4684-44fd-bc65-f0b4b5ad1403" /></h2>
 
 <h2><b>INTRODUCTION:</b></h2>
 What if your writing app didn’t just help you focus… but kept you accountable?
