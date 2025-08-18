@@ -9,3 +9,8 @@ Meet <b><i>FocusForge</b></i> — a sleek, modern writing app built for one thin
 
 <br>
 It’s not just a tool. It’s a challenge. Are you ready to forge your focus?
+
+<br>
+Create a virtual environment.
+You'll need altgraph, pip, pyinstaller, and pyside6 to get started, and then run FocusForge.bat.
+
