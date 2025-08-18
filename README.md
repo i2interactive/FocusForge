@@ -7,7 +7,7 @@
 What if your writing app didn’t just help you focus… but kept you accountable?
 <br>
 
-Meet <b><i>FocusForge</b></i> — a sleek, modern writing Python-based app built for one thing: keeping you in the zone. Set a focus timer, get live inspiration and nudges when you need them, and feel the thrill of Write-or-Die mode, where stopping too long means your words go up in smoke. Minimal design, powerful tools, and a touch of creative danger — all in one full-screen experience.
+Meet <b><i>FocusForge</b></i> — a sleek, modern writing Python-based app built for one thing: keeping you in the zone. Set a focus timer, get live inspiration and nudges when you need them, and feel the thrill of Write-or-Die and Idle Nuke modes, where stopping too long means your words go up in smoke. Minimal design, powerful tools, and a touch of creative danger — all in one full-screen experience.
 <br>
 
 It’s not just a tool. It’s a challenge. Are you ready to forge your focus?
@@ -18,9 +18,9 @@ Distraction-free, modern workspace (fullscreen by default, collapsible/resizable
 
 Focus timer with progress arc, word count, WPM, and word goals
 
-<b>Idle Nuke:</b> stoplight countdown (green→yellow→red), ticks, nukes text without pausing the timer
+<b>Idle Nuke:</b> If you stop writing for too long, a stoplight countdown begins. If you don't start writing again before the timer finishes, FocusForge erases your text without pausing the timer
 
-<b>Write-or-Die:</b> Set a word count target. If you don't reach your goal, your writing disappears.
+<b>Write-or-Die:</b> Set a word count target. If you don't reach your goal by the end of the allotted time, your writing disappears.
 
 Writing Partner: Inspire prompts, Nudges, and quick Thesaurus for selections
 
