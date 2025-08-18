@@ -3,7 +3,7 @@
 <br>
 <img width="960" height="600" alt="Screenshot 2025-08-17 235111" src="https://github.com/user-attachments/assets/9d67d4a8-4684-44fd-bc65-f0b4b5ad1403" />
 
-
+<h2><b>INTRODUCTION:</b></h2>
 What if your writing app didn’t just help you focus… but kept you accountable?
 <br>
 
