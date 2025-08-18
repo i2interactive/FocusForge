@@ -18,9 +18,9 @@ Distraction-free, modern workspace (fullscreen by default, collapsible/resizable
 
 Focus timer with progress arc, word count, WPM, and word goals
 
-Idle Nuke: stoplight countdown (green→yellow→red), ticks, nukes text without pausing the timer
+<b>Idle Nuke:</b> stoplight countdown (green→yellow→red), ticks, nukes text without pausing the timer
 
-Write-or-Die: bold countdown banner + PANIC SAVE; purges if you miss your target
+<b>Write-or-Die:</b> Set a word count target. If you don't reach your goal, your writing disappears.
 
 Writing Partner: Inspire prompts, Nudges, and quick Thesaurus for selections
 
@@ -39,3 +39,6 @@ Still working out the kinks.
 <br>
 
 Designed with ChatGPT 5.
+<br>
+
+i2interactive.com
