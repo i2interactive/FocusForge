@@ -13,7 +13,7 @@ Meet <b><i>FocusForge</b></i> — a sleek, modern writing Python-based app built
 It’s not just a tool. It’s a challenge. Are you ready to forge your focus?
 <br>
 
-<h2<b>FEATURES:</b></h2>
+<h2><b>FEATURES:</b></h2>
 Distraction-free, modern workspace (fullscreen by default, collapsible/resizable sidebar)
 
 Focus timer with progress arc, word count, WPM, and word goals
