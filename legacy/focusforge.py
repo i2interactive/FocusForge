@@ -932,9 +932,8 @@ class FocusForge(QtWidgets.QMainWindow):
 
 # ---------------- Entrypoint ----------------
 def main():
+    # Qt 6 handles high-DPI scaling on its own; the old Qt 5 flags crash newer PySide6.
     app = QtWidgets.QApplication(sys.argv)
-    QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
-    QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling)
 
     win = FocusForge()
 

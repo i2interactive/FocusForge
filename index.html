@@ -1,0 +1,1411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FocusForge</title>
+<meta name="description" content="A focus-first writing app for prose and screenplays. Stop writing and the page heats up. Let it go white-hot and your draft is gone.">
+<link rel="icon" href="assets/icon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..600;1,7..72,400&display=swap">
+<style>
+/* Layout: top bar / writing column + side rail / heat strip.
+   The UI is cool steel at rest. Color only shows up when you stall: the page heats. */
+:root {
+  --bg: #15191d;
+  --surface: #1b2026;
+  --raised: #232a31;
+  --line: #2d353e;
+  --ink: #dbe0e5;
+  --muted: #8a95a2;
+  --quench: #a3b8cb;
+  --quench-ink: #10161b;
+  --sel: rgba(163, 184, 203, .28);
+  --ember-1: #7a1f12;
+  --ember-2: #c4361b;
+  --ember-3: #f07a1e;
+  --ember-4: #ffd98a;
+  --ok: #7fb59a;
+  --heat: 0;
+  --hc: 196 54 27;
+  --zoom: 1;
+  --f-ui: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-prose: "Literata", Georgia, "Times New Roman", serif;
+  --f-script: "Courier Prime", "Courier New", Courier, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #e3e7eb; --surface: #edf0f3; --raised: #ffffff; --line: #c8cfd6;
+    --ink: #1a2026; --muted: #59646f; --quench: #34526b; --quench-ink: #ffffff;
+    --sel: rgba(52, 82, 107, .22); --ok: #2f7556;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #e3e7eb; --surface: #edf0f3; --raised: #ffffff; --line: #c8cfd6;
+  --ink: #1a2026; --muted: #59646f; --quench: #34526b; --quench-ink: #ffffff;
+  --sel: rgba(52, 82, 107, .22); --ok: #2f7556;
+  color-scheme: light;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--f-ui); font-size: 14px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+}
+::selection { background: var(--sel); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--quench); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- top bar ---------- */
+.top {
+  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+  padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg);
+}
+.brand { font-weight: 800; font-stretch: 125%; font-size: 1.05rem; letter-spacing: -.01em; margin-right: 6px; white-space: nowrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.spacer { flex: 1; }
+.clock {
+  font-stretch: 70%; font-weight: 700; font-size: 1.75rem; line-height: 1;
+  font-variant-numeric: tabular-nums; letter-spacing: .01em; min-width: 4.2ch; text-align: right;
+}
+.clock.live { color: var(--ink); }
+.clock.idle { color: var(--muted); }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 7px 14px; cursor: pointer; font-weight: 600; white-space: nowrap;
+}
+.btn:hover { background: var(--raised); }
+.btn.primary { background: var(--quench); color: var(--quench-ink); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { background: none; }
+.btn.danger { border-color: rgb(var(--hc) / .7); color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+.icon {
+  width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
+  border: 1px solid transparent; background: none; border-radius: 8px; cursor: pointer; color: var(--muted);
+}
+.icon:hover { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.icon svg { width: 18px; height: 18px; }
+
+/* ---------- work area ---------- */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; position: relative; }
+.app.rail-closed .work { grid-template-columns: minmax(0, 1fr) 0; }
+.app.rail-closed .rail { display: none; }
+
+.stage { position: relative; overflow-y: auto; min-height: 0; scroll-padding-bottom: 30vh; }
+.page { max-width: 70ch; margin: 0 auto; padding: 48px 24px 45vh; position: relative; }
+.page.script { max-width: calc(64ch * var(--zoom)); }
+
+.sample {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 28px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px;
+  color: var(--muted); font-size: .92rem;
+}
+.sample span { flex: 1; min-width: 12ch; }
+
+.ph { position: absolute; color: var(--muted); pointer-events: none; font-family: var(--f-prose); font-size: calc(1.15rem * var(--zoom)); line-height: 1.75; }
+.page.script .ph { font-family: var(--f-script); font-size: calc(1.02rem * var(--zoom)); line-height: 1.5; }
+
+.ed {
+  outline: none; min-height: 50vh; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--f-prose); font-size: calc(1.15rem * var(--zoom)); line-height: 1.75;
+  caret-color: var(--quench);
+  color: color-mix(in srgb, var(--ink), rgb(var(--hc)) calc(var(--heat) * 75%));
+}
+.ed > div { min-height: 1.75em; }
+.ed.script { font-family: var(--f-script); font-size: calc(1.02rem * var(--zoom)); line-height: 1.5; }
+.ed.script > div { min-height: 1.5em; }
+.ed .l-scene { text-transform: uppercase; font-weight: 700; }
+.ed .l-char { margin-left: 37%; text-transform: uppercase; }
+.ed .l-paren { margin-left: 27%; margin-right: 28%; }
+.ed .l-dial { margin-left: 17%; margin-right: 22%; }
+.ed .l-trans { text-align: right; text-transform: uppercase; }
+.ed .l-center { text-align: center; }
+.ed .l-note { color: var(--muted); }
+.ed.burning { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+
+.alarm {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: rgb(var(--hc)); color: #1a0d08; font-weight: 700;
+}
+.alarm span { flex: 1; min-width: 14ch; }
+.alarm .btn { background: rgba(26, 13, 8, .14); border-color: rgba(26, 13, 8, .4); color: #1a0d08; }
+
+/* ---------- rail ---------- */
+.rail {
+  border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto;
+  padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 26px; min-width: 0;
+}
+.rail section { display: flex; flex-direction: column; gap: 12px; }
+.rail h2 { margin: 0; font-size: .95rem; font-weight: 700; font-stretch: 112%; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .lbl { color: var(--muted); font-size: .86rem; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  border: 1px solid var(--line); background: var(--bg); border-radius: 999px;
+  padding: 4px 11px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { border-color: var(--quench); color: var(--ink); box-shadow: inset 0 0 0 1px var(--quench); }
+.chip:hover { background: var(--raised); }
+.num {
+  width: 6.5ch; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg); font-variant-numeric: tabular-nums;
+}
+.num.wide { width: 8ch; }
+.rule { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; cursor: pointer; }
+.rule input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--quench); }
+.rule b { font-weight: 700; }
+.rule small { grid-column: 2; color: var(--muted); font-size: .86rem; line-height: 1.4; }
+.note { color: var(--muted); font-size: .86rem; margin: 0; }
+.linkish { background: none; border: 0; padding: 0; color: var(--quench); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin: 0; }
+.stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stats dt { color: var(--muted); font-size: .82rem; }
+.stats dd { margin: 0; font-size: 1.45rem; font-weight: 700; font-stretch: 75%; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stats dd small { font-size: .8rem; font-weight: 500; color: var(--muted); font-stretch: 100%; margin-left: 3px; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--quench); transition: width .3s; }
+.verdict { font-weight: 700; }
+.verdict.met { color: var(--ok); }
+.verdict.missed { color: rgb(var(--hc)); }
+
+.out {
+  margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--f-prose); font-size: 1rem; line-height: 1.55; min-height: 4.5em;
+}
+.out.empty { color: var(--muted); font-family: var(--f-ui); font-size: .9rem; }
+.src { color: var(--muted); font-size: .8rem; margin-top: -6px; }
+.syn { display: flex; flex-wrap: wrap; gap: 6px; }
+.syn:empty { display: none; }
+
+.saved { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.saved li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+.saved .meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.saved .peek { font-family: var(--f-prose); font-size: .9rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.saved .btn { padding: 4px 10px; font-size: .86rem; }
+.foot { color: var(--muted); font-size: .82rem; display: flex; gap: 14px; flex-wrap: wrap; }
+.foot a { color: var(--muted); }
+
+/* ---------- heat strip ---------- */
+.strip {
+  display: flex; align-items: center; gap: 14px; padding: 9px 16px;
+  border-top: 1px solid var(--line); background: var(--bg); font-size: .9rem;
+}
+.status { min-width: 0; flex: 0 1 auto; max-width: 52%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.status.hot { color: rgb(var(--hc)); font-weight: 600; }
+.gauge {
+  flex: 1; height: 6px; border-radius: 3px; position: relative; overflow: hidden; min-width: 60px;
+  background: linear-gradient(90deg, var(--ember-1), var(--ember-2) 40%, var(--ember-3) 72%, var(--ember-4));
+}
+.gauge i { position: absolute; top: 0; right: 0; bottom: 0; width: calc((1 - var(--heat)) * 100%); background: var(--line); }
+.count { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; flex: none; }
+
+/* ---------- heat glow + embers ---------- */
+.glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  box-shadow: inset 0 0 calc(260px * var(--heat)) calc(40px * var(--heat)) rgb(var(--hc) / calc(var(--heat) * .5));
+}
+#embers { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+.burnline { position: fixed; height: 3px; pointer-events: none; z-index: 7; background: var(--ember-4);
+  box-shadow: 0 0 18px 6px rgb(240 122 30 / .8), 0 0 50px 16px rgb(196 54 27 / .5); border-radius: 2px; }
+
+/* ---------- dialog + toast ---------- */
+dialog {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+  padding: 0; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+}
+dialog::backdrop { background: rgba(8, 10, 12, .55); }
+.dlg { padding: 20px 22px; display: flex; flex-direction: column; gap: 20px; }
+.dlg h2 { margin: 0; font-size: 1.15rem; font-stretch: 112%; }
+.dlg h3 { margin: 0 0 8px; font-size: .92rem; }
+.dlg .grp { display: flex; flex-direction: column; gap: 8px; }
+.dlg input[type=password], .dlg input[type=text], .dlg select {
+  width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg);
+}
+.dlg input[type=range] { width: 100%; accent-color: var(--quench); }
+.radios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.radios label { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
+.radios label:has(input:checked) { border-color: var(--quench); box-shadow: inset 0 0 0 1px var(--quench); }
+.radios input { position: absolute; opacity: 0; pointer-events: none; }
+.radios small { color: var(--muted); font-size: .8rem; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .88rem; margin: 0; }
+.keys dt { font-variant-numeric: tabular-nums; }
+.keys dd { margin: 0; color: var(--muted); }
+kbd { font-family: var(--f-ui); font-size: .82rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 20;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 8px;
+  padding: 9px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); max-width: calc(100vw - 32px);
+}
+
+@media (max-width: 860px) {
+  .work { grid-template-columns: minmax(0, 1fr) !important; }
+  .rail {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); z-index: 10;
+    box-shadow: -10px 0 40px rgba(0,0,0,.35); padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  }
+  .page { padding: 32px 18px 45vh; }
+  .ed .l-char { margin-left: 30%; }
+  .ed .l-dial { margin-left: 10%; margin-right: 8%; }
+  .ed .l-paren { margin-left: 20%; margin-right: 14%; }
+  .clock { font-size: 1.45rem; }
+  .hide-sm { display: none; }
+  .status { max-width: 46%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar i { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">FocusForge</div>
+    <div class="seg" role="group" aria-label="Writing mode">
+      <button type="button" id="modeProse" aria-pressed="true">Prose</button>
+      <button type="button" id="modeScript" aria-pressed="false">Screenplay</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="clock idle" id="clock" aria-live="off">25:00</div>
+    <button type="button" class="btn primary" id="go">Start</button>
+    <button type="button" class="icon hide-sm" id="fsBtn" title="Full screen (Ctrl+Shift+F)" aria-label="Full screen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button type="button" class="icon" id="setBtn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+    <button type="button" class="icon" id="railBtn" title="Side panel (Ctrl+.)" aria-label="Toggle side panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+    </button>
+  </header>
+
+  <div class="work">
+    <main class="stage" id="stage">
+      <div class="alarm" id="alarm" hidden>
+        <span id="alarmText"></span>
+        <button type="button" class="btn" id="rescueBtn">Rescue a copy</button>
+      </div>
+      <div class="page" id="page">
+        <div class="sample" id="sample" hidden>
+          <span>This is a sample scene so you can see the screenplay formatting.</span>
+          <button type="button" class="btn quiet" id="clearSample">Clear sample</button>
+        </div>
+        <div class="ph" id="ph">Start typing.</div>
+        <div class="ed" id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Draft"></div>
+      </div>
+    </main>
+
+    <aside class="rail" id="rail" aria-label="Session and tools">
+      <section id="secSetup">
+        <h2>Session</h2>
+        <div class="field">
+          <span class="lbl">Length</span>
+          <div class="row">
+            <div class="chips" id="lenChips">
+              <button type="button" class="chip" data-min="10">10</button>
+              <button type="button" class="chip" data-min="25">25</button>
+              <button type="button" class="chip" data-min="45">45</button>
+              <button type="button" class="chip" data-min="90">90</button>
+            </div>
+            <input class="num" id="minutes" type="number" min="1" max="240" aria-label="Minutes"> <span class="lbl">min</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="goal">Goal</label>
+          <div class="row"><input class="num wide" id="goal" type="number" min="0" step="1"> <span class="lbl" id="goalUnit">words</span></div>
+        </div>
+        <label class="rule"><input type="checkbox" id="ruleIdle">
+          <b>Idle Nuke</b>
+          <small>Stop writing and the page heats up. If it reaches white-hot, the draft is erased. Five new words or a finished sentence cools it down.</small>
+        </label>
+        <label class="rule"><input type="checkbox" id="ruleWod">
+          <b>Write-or-Die</b>
+          <small>If you're short of your goal when time runs out, the draft is erased.</small>
+        </label>
+        <p class="note" id="heatNote"></p>
+        <button type="button" class="btn primary" id="startBtn">Start session</button>
+      </section>
+
+      <section id="secLive" hidden>
+        <h2 id="liveTitle">Session</h2>
+        <dl class="stats">
+          <div><dt>Written</dt><dd id="sWritten">0</dd></div>
+          <div><dt>Pace</dt><dd id="sPace">0<small>wpm</small></dd></div>
+          <div><dt>Got hot</dt><dd id="sHot">0</dd></div>
+          <div><dt>Erased</dt><dd id="sNuked">0</dd></div>
+        </dl>
+        <div class="field">
+          <span class="lbl" id="goalText">Goal</span>
+          <div class="bar"><i id="goalBar"></i></div>
+        </div>
+        <p class="verdict" id="verdict" hidden></p>
+        <div class="row" id="liveBtns">
+          <button type="button" class="btn" id="pauseBtn">Pause</button>
+          <button type="button" class="btn quiet" id="endBtn">End session</button>
+        </div>
+        <button type="button" class="btn primary" id="againBtn" hidden>New session</button>
+      </section>
+
+      <section>
+        <h2>Writing partner</h2>
+        <p class="out empty" id="out">Spark gives you a prompt. Nudge gives you one small revision to try. Select a word and press Synonyms for alternatives.</p>
+        <div class="src" id="src" hidden></div>
+        <div class="row">
+          <button type="button" class="btn" id="sparkBtn" title="Ctrl+I">Spark</button>
+          <button type="button" class="btn" id="nudgeBtn" title="Ctrl+G">Nudge</button>
+          <button type="button" class="btn" id="synBtn">Synonyms</button>
+        </div>
+        <div class="syn" id="syn"></div>
+        <p class="note" id="keyNote">Add a Claude API key in <button type="button" class="linkish" data-open-settings>Settings</button> and Spark and Nudge will read your draft.</p>
+      </section>
+
+      <section>
+        <h2>Draft</h2>
+        <div class="row">
+          <button type="button" class="btn" id="dlBtn">Download</button>
+          <button type="button" class="btn" id="copyBtn">Copy text</button>
+          <button type="button" class="btn quiet" id="clearBtn">Clear page</button>
+        </div>
+        <dl class="stats">
+          <div><dt>Today</dt><dd id="hToday">0<small>words</small></dd></div>
+          <div><dt>Streak</dt><dd id="hStreak">0<small>days</small></dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Rescued drafts</h2>
+        <ul class="saved" id="saved"></ul>
+        <p class="note" id="savedEmpty">Nothing rescued yet. When a countdown starts, Rescue a copy saves your draft here before it burns.</p>
+      </section>
+
+      <div class="foot">
+        <a href="https://github.com/i2interactive/FocusForge" target="_blank" rel="noopener">Source on GitHub</a>
+        <a href="https://i2interactive.com" target="_blank" rel="noopener">i2 Interactive</a>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="strip">
+    <div class="status" id="status">Ready when you are.</div>
+    <div class="gauge" aria-hidden="true"><i></i></div>
+    <div class="count" id="count">0 words</div>
+  </footer>
+</div>
+
+<div class="glow" aria-hidden="true"></div>
+<canvas id="embers" aria-hidden="true"></canvas>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dlg">
+    <h2 id="setTitle">Settings</h2>
+    <div class="grp">
+      <h3>Heat</h3>
+      <div class="radios" id="heatRadios"></div>
+    </div>
+    <div class="grp">
+      <h3>Page</h3>
+      <label class="rule"><input type="checkbox" id="optSound"><b>Sound</b><small>Ticks during the final countdown, and the burn.</small></label>
+      <label class="lbl" for="optZoom">Text size</label>
+      <input type="range" id="optZoom" min="0.8" max="1.6" step="0.05">
+      <label class="lbl" for="optTheme">Theme</label>
+      <select id="optTheme">
+        <option value="system">Match system</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+    </div>
+    <div class="grp">
+      <h3>Claude (optional)</h3>
+      <label class="lbl" for="optKey">Anthropic API key</label>
+      <input type="password" id="optKey" autocomplete="off" placeholder="sk-ant-...">
+      <label class="lbl" for="optModel">Model</label>
+      <input type="text" id="optModel" autocomplete="off">
+      <p class="note">Your key stays in this browser and is sent only to api.anthropic.com. Without a key, Spark and Nudge use a built-in set of prompts.</p>
+    </div>
+    <div class="grp">
+      <h3>Shortcuts</h3>
+      <dl class="keys">
+        <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Start, pause or resume</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>I</kbd></dt><dd>Spark</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>G</kbd></dt><dd>Nudge</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Download draft</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>.</kbd></dt><dd>Show or hide the side panel</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F</kbd></dt><dd>Full screen</dd>
+      </dl>
+      <p class="note">Screenplay mode uses Fountain: start a line with INT. or EXT. for a scene heading, write a name in caps on its own line for a character, and put parentheticals in brackets under it.</p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn quiet" id="setCancel">Cancel</button>
+      <button type="button" class="btn primary" id="setSave">Save settings</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const now = () => performance.now();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- storage ---------------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ff:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ff:' + k, JSON.stringify(v)); } catch {} },
+};
+
+const HEAT = {
+  gentle:   { grace: 30, warm: 20, crit: 10, label: 'Gentle' },
+  standard: { grace: 10, warm: 10, crit: 5,  label: 'Standard' },
+  brutal:   { grace: 5,  warm: 5,  crit: 3,  label: 'Brutal' },
+};
+const DEFAULTS = {
+  heat: 'standard', sound: true, zoom: 1, theme: 'system',
+  apiKey: '', model: 'claude-haiku-5-5',
+  mode: 'prose', minutes: 25, goal: 500, goalPages: 3, idle: true, wod: false,
+};
+const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+const saveSettings = () => store.set('settings', settings);
+
+/* ---------------- partner packs (offline) ---------------- */
+const PROMPTS = [
+  'Write one paragraph that ends with an unexpected question.',
+  'Describe a room using only sounds and textures. No colors.',
+  'Let two characters disagree politely while a secret leaks through the subtext.',
+  'Start with: "I almost told the truth."',
+  'Explain a complex emotion without naming it.',
+  'Introduce a place as if it were a character with motives.',
+  'Give an ordinary object a monologue.',
+  'Write the opening of a letter you will never send.',
+  'Describe the weather without naming the weather.',
+  'Hide the key fact until the last line.',
+  'A character avoids a phone call. Show why without saying it.',
+  'Open with: "We agreed not to talk about it."',
+  'Describe a smell that unlocks a memory the character forgot they had.',
+  'Let the setting escalate the conflict.',
+  'Write a scene where the lie sounds kinder than the truth.',
+  'Give your antagonist one point the reader has to agree with.',
+  'Describe a hand doing something revealing.',
+  'Two texts arrive in the same minute with opposite news. Show the moment.',
+  'Something precious is lost in a very ordinary way.',
+  'Your character hears a song from childhood. Show what it does to them.',
+];
+const SCRIPT_PROMPTS = [
+  'Write a scene with no dialogue that still changes a relationship.',
+  'Cut to a location we have not seen yet. Something there is out of place.',
+  'Give a character a line they mean, and a parenthetical that undercuts it.',
+  'Start a scene late: the argument is already ten minutes old.',
+  'Put two characters in a car. One of them wants to get out.',
+  'Write a phone call where we only hear one side.',
+  'Someone enters with news. Make us wait for it.',
+  'End the scene on an image, not a line.',
+  'A minor character says the most honest thing in the script.',
+  'Write the scene the audience is dreading. Then make it worse.',
+  'Open on an extreme close-up of an object that matters later.',
+  'Let a character lie, and let the camera show us the truth.',
+];
+const NUDGES = [
+  'Zoom in on one sensory detail and stay with it for three sentences.',
+  'Cut the weakest adverb in your last paragraph.',
+  'Swap one cliche for a fresher image.',
+  'Turn one line of dialogue into subtext.',
+  'Raise the stakes by ten percent. What changes?',
+  'Replace a generic noun with a specific one.',
+  'Shorten one long sentence. Lengthen one short one.',
+  'Change one passive sentence to active.',
+  'Give someone a small contradiction: a neat mess, a kind insult.',
+  'Rewrite one telling sentence as something a camera could see.',
+  'Cut a sentence you like but do not need.',
+  'Add a five-word sentence to change the rhythm.',
+  'Swap one dialogue tag for an action beat.',
+  'Replace one named emotion with a physical cue.',
+  'Put a small ticking clock inside the scene.',
+];
+const SCRIPT_NUDGES = [
+  'Cut the first line of your last scene. Does it start better?',
+  'Trim one action block to three lines or less.',
+  'Find a line of dialogue that explains a feeling. Replace it with behavior.',
+  'Give your last scene a clearer button: a final image or turn.',
+  'Make one character want something specific in this scene.',
+  'Delete a parenthetical. Trust the actor.',
+  'Move the scene somewhere less comfortable for the characters.',
+  'Have someone interrupt.',
+  'Write the next slugline before you write the next line.',
+];
+const THESAURUS = {
+  good: ['strong', 'solid', 'sound', 'fine', 'decent', 'worthy'],
+  bad: ['weak', 'poor', 'flawed', 'grim', 'rotten', 'shoddy'],
+  very: ['deeply', 'truly', 'highly', 'especially', 'remarkably'],
+  said: ['noted', 'replied', 'muttered', 'insisted', 'admitted', 'whispered'],
+  big: ['vast', 'huge', 'massive', 'sweeping', 'hulking'],
+  small: ['slight', 'tiny', 'narrow', 'modest', 'compact'],
+  fast: ['quick', 'swift', 'rapid', 'brisk', 'hasty'],
+  slow: ['sluggish', 'gradual', 'unhurried', 'plodding', 'languid'],
+  walk: ['stroll', 'stride', 'amble', 'trudge', 'pace', 'shuffle'],
+  run: ['sprint', 'dash', 'bolt', 'race', 'hurtle'],
+  look: ['glance', 'peer', 'gaze', 'stare', 'study', 'scan'],
+  think: ['consider', 'ponder', 'weigh', 'reckon', 'wonder'],
+  happy: ['glad', 'pleased', 'elated', 'content', 'buoyant'],
+  sad: ['gloomy', 'downcast', 'forlorn', 'heavy', 'bleak'],
+  angry: ['furious', 'livid', 'irate', 'seething', 'cross'],
+  afraid: ['scared', 'uneasy', 'anxious', 'terrified', 'spooked'],
+  dark: ['dim', 'murky', 'inky', 'shadowed', 'unlit'],
+  quiet: ['hushed', 'muted', 'still', 'soft', 'silent'],
+  cold: ['chilly', 'icy', 'frigid', 'raw', 'bitter'],
+  hot: ['warm', 'scorching', 'sweltering', 'blistering'],
+};
+
+/* ---------------- elements ---------------- */
+const app = $('#app'), ed = $('#ed'), page = $('#page'), stage = $('#stage');
+const ph = $('#ph'), sample = $('#sample');
+const clock = $('#clock'), go = $('#go');
+const statusEl = $('#status'), countEl = $('#count');
+const alarm = $('#alarm'), alarmText = $('#alarmText');
+const root = document.documentElement;
+
+/* ---------------- toast ---------------- */
+let toastT;
+function toast(msg, ms = 2800) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+/* ---------------- editor model ---------------- */
+try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch {}
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function setText(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  ed.innerHTML = lines.map((l) => '<div>' + (l ? esc(l) : '<br>') + '</div>').join('');
+  afterEdit(false);
+}
+function getLines() { return Array.from(ed.children, (d) => d.textContent); }
+function getText() { return getLines().join('\n'); }
+
+// Keep the editor as one <div> per line with plain text inside.
+function tidy() {
+  const sel = getSelection();
+  const a = sel.rangeCount ? { node: sel.anchorNode, off: sel.anchorOffset } : null;
+  let moved = false;
+  // wrap stray top-level nodes
+  let n = ed.firstChild, group = null;
+  while (n) {
+    const next = n.nextSibling;
+    if (n.nodeType === 1 && n.tagName === 'DIV') { group = null; }
+    else if (n.nodeType === 1 && n.tagName === 'BR' && !group) { const d = document.createElement('div'); ed.insertBefore(d, n); d.appendChild(n); moved = true; }
+    else { if (!group) { group = document.createElement('div'); ed.insertBefore(group, n); } group.appendChild(n); moved = true; }
+    n = next;
+  }
+  // unwrap inline formatting the browser sneaks in, flatten nested blocks
+  let nested = false;
+  for (const line of Array.from(ed.children)) {
+    if (line.hasAttribute('style')) line.removeAttribute('style');
+    for (const el of Array.from(line.querySelectorAll('*'))) {
+      if (el.tagName === 'BR') continue;
+      if (el.tagName === 'DIV' || el.tagName === 'P') { nested = true; continue; }
+      el.replaceWith(...el.childNodes); moved = true;
+    }
+    // a <br> next to text inside a line means a soft break; treat as nested
+    if (line.querySelector('br') && line.textContent.length) {
+      const brs = line.querySelectorAll('br');
+      if (brs.length === 1 && line.lastChild === brs[0]) { brs[0].remove(); }
+      else nested = true;
+    }
+  }
+  if (nested) {
+    // rare: rebuild from rendered text, caret to end of document
+    const text = ed.innerText.replace(/\n$/, '');
+    setText(text);
+    placeCaretEnd();
+    return;
+  }
+  if (!ed.firstChild) { ed.innerHTML = '<div><br></div>'; placeCaretEnd(); return; }
+  if (moved && a && a.node && ed.contains(a.node)) {
+    try { sel.collapse(a.node, Math.min(a.off, a.node.nodeType === 3 ? a.node.length : a.node.childNodes.length)); } catch {}
+  }
+}
+function placeCaretEnd() {
+  const last = ed.lastElementChild; if (!last) return;
+  const r = document.createRange(); r.selectNodeContents(last); r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+
+/* Fountain-lite classification for screenplay mode */
+const RX_SCENE = /^(\.(?=[A-Za-z0-9])|(int|ext|est|int\.?\/ext|i\/e)[ .])/i;
+const RX_TRANS = /^(>(?!.*<\s*$)|[A-Z0-9 .'-]+TO:\s*$|FADE (OUT|IN)\.?\s*$|CUT TO BLACK\.?\s*$)/;
+function isCharacterLine(t) {
+  if (t.startsWith('@')) return true;
+  const name = t.replace(/\s*\(.*\)\s*\^?$/, '').trim();
+  if (!name || name.length > 38) return false;
+  if (!/[A-Z]/.test(name) || /[a-z]/.test(name)) return false;
+  if (/[.!?:]$/.test(name)) return false;
+  return true;
+}
+function classify() {
+  const script = settings.mode === 'screenplay';
+  let prev = 'blank';
+  for (const d of ed.children) {
+    const raw = d.textContent; const t = raw.trim();
+    let c = '';
+    if (script) {
+      if (!t) c = '';
+      else if (/^\[\[.*\]\]$/.test(t)) c = 'l-note';
+      else if (/^>.*<$/.test(t)) c = 'l-center';
+      else if (prev === 'blank' && RX_SCENE.test(t)) c = 'l-scene';
+      else if (prev === 'blank' && RX_TRANS.test(t)) c = 'l-trans';
+      else if ((prev === 'l-char' || prev === 'l-dial') && /^\(.*\)?$/.test(t)) c = 'l-paren';
+      else if (prev === 'l-char' || prev === 'l-paren' || prev === 'l-dial') c = 'l-dial';
+      else if (prev === 'blank' && isCharacterLine(t)) c = 'l-char';
+    }
+    if (d.className !== c) d.className = c;
+    prev = t ? (c || 'l-action') : 'blank';
+  }
+}
+
+/* ---------------- counting ---------------- */
+function countWords(text) {
+  const parts = text.split(/\s+/);
+  let n = 0; for (const w of parts) if (/[\p{L}\p{N}]/u.test(w)) n++;
+  return n;
+}
+function countSentences(text) { return (text.match(/[\p{L}\p{N}][.!?]["'”’)\]]?(?=\s|$)/gu) || []).length; }
+// Screenplay page estimate: ~55 printed lines per page, wrapped by element width.
+function countPages() {
+  let lines = 0, prevBlank = true;
+  for (const d of ed.children) {
+    const t = d.textContent.trim(); const c = d.className;
+    if (!t) { if (!prevBlank) lines += 1; prevBlank = true; continue; }
+    prevBlank = false;
+    const w = c === 'l-dial' ? 35 : c === 'l-paren' ? 25 : (c === 'l-char' || c === 'l-trans' || c === 'l-scene') ? 99 : 60;
+    lines += Math.max(1, Math.ceil(t.length / w));
+    if (c === 'l-scene') lines += 1;
+  }
+  return lines / 55;
+}
+let cache = { words: 0, sentences: 0, pages: 0, text: '' };
+function recount() {
+  const text = getText();
+  cache = { text, words: countWords(text), sentences: countSentences(text), pages: settings.mode === 'screenplay' ? countPages() : 0 };
+  countEl.textContent = settings.mode === 'screenplay'
+    ? `${cache.pages.toFixed(1)} pages  ${cache.words.toLocaleString()} words`
+    : `${cache.words.toLocaleString()} words`;
+  ph.hidden = text.length > 0;
+}
+
+/* ---------------- draft persistence ---------------- */
+let saveT;
+function queueSave() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => store.set('draft', { text: cache.text, mode: settings.mode, at: Date.now() }), 400);
+}
+
+function afterEdit(userTyped = true) {
+  tidy();
+  classify();
+  recount();
+  queueSave();
+  if (userTyped) onProgress();
+}
+
+ed.addEventListener('input', () => afterEdit(true));
+ed.addEventListener('beforeinput', (e) => {
+  if (e.inputType && e.inputType.startsWith('format')) e.preventDefault();
+  if (e.inputType === 'insertLineBreak') { e.preventDefault(); document.execCommand('insertParagraph'); }
+});
+ed.addEventListener('drop', (e) => e.preventDefault());
+ed.addEventListener('paste', (e) => {
+  e.preventDefault();
+  const text = (e.clipboardData && e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+  if (!text) return;
+  if (!text.includes('\n')) { document.execCommand('insertText', false, text); return; }
+  const sel = getSelection();
+  if (!sel.rangeCount) return;
+  if (!sel.isCollapsed) document.execCommand('delete');
+  const r = sel.getRangeAt(0);
+  let line = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+  while (line && line.parentElement !== ed) line = line.parentElement;
+  if (!line) { setText(getText() + '\n' + text); placeCaretEnd(); afterEdit(true); return; }
+  const pre = document.createRange(); pre.selectNodeContents(line); pre.setEnd(r.startContainer, r.startOffset);
+  const k = pre.toString().length; const cur = line.textContent;
+  const parts = text.split('\n');
+  const before = cur.slice(0, k), after = cur.slice(k);
+  line.textContent = before + parts[0]; if (!line.textContent) line.innerHTML = '<br>';
+  let ref = line, last = line;
+  for (let i = 1; i < parts.length; i++) {
+    const d = document.createElement('div');
+    const val = parts[i] + (i === parts.length - 1 ? after : '');
+    if (val) d.textContent = val; else d.innerHTML = '<br>';
+    ref.after(d); ref = d; last = d;
+  }
+  const caretAt = (parts.length > 1 ? parts[parts.length - 1].length : before.length + parts[0].length);
+  const tn = last.firstChild;
+  const rr = document.createRange();
+  if (tn && tn.nodeType === 3) rr.setStart(tn, Math.min(caretAt, tn.length)); else rr.setStart(last, 0);
+  rr.collapse(true); sel.removeAllRanges(); sel.addRange(rr);
+  afterEdit(true);
+  const rect = last.getBoundingClientRect(); if (rect.bottom > innerHeight - 80) last.scrollIntoView({ block: 'center' });
+});
+
+/* ---------------- mode ---------------- */
+function applyMode() {
+  const script = settings.mode === 'screenplay';
+  $('#modeProse').setAttribute('aria-pressed', String(!script));
+  $('#modeScript').setAttribute('aria-pressed', String(script));
+  ed.classList.toggle('script', script);
+  page.classList.toggle('script', script);
+  ph.textContent = script ? 'INT. SOMEWHERE - NIGHT' : 'Start typing.';
+  $('#goalUnit').textContent = script ? 'pages' : 'words';
+  $('#goal').value = script ? settings.goalPages : settings.goal;
+  classify(); recount(); renderLive();
+}
+$('#modeProse').addEventListener('click', () => { settings.mode = 'prose'; saveSettings(); applyMode(); queueSave(); ed.focus(); });
+$('#modeScript').addEventListener('click', () => { settings.mode = 'screenplay'; saveSettings(); applyMode(); queueSave(); ed.focus(); });
+
+/* ---------------- sound ---------------- */
+let ac = null;
+function audio() {
+  if (!settings.sound) return null;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  } catch { return null; }
+}
+function tick(p) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = 'triangle'; o.frequency.value = 520 + p * 700;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.14);
+}
+function roar(dur) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate), ch = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < len; i++) { last = (last + (Math.random() * 2 - 1) * 0.12) * 0.985; ch[i] = last * 4 + (Math.random() * 2 - 1) * 0.08; }
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(220, t + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(a.destination); src.start(t);
+}
+
+/* ---------------- heat rendering ---------------- */
+const RAMP = [[0, [122, 31, 18]], [0.4, [196, 54, 27]], [0.72, [240, 122, 30]], [1, [255, 217, 138]]];
+function heatRGB(h) {
+  for (let i = 1; i < RAMP.length; i++) {
+    if (h <= RAMP[i][0]) {
+      const [p0, c0] = RAMP[i - 1], [p1, c1] = RAMP[i]; const k = (h - p0) / (p1 - p0);
+      return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
+    }
+  }
+  return RAMP[RAMP.length - 1][1];
+}
+let heatShown = 0, heatTarget = 0;
+function paintHeat(dt) {
+  const k = Math.min(1, dt * (heatTarget > heatShown ? 4 : 7));
+  heatShown += (heatTarget - heatShown) * k;
+  if (Math.abs(heatTarget - heatShown) < 0.001) heatShown = heatTarget;
+  root.style.setProperty('--heat', heatShown.toFixed(3));
+  root.style.setProperty('--hc', heatRGB(Math.max(0.05, heatShown)).join(' '));
+}
+
+/* ---------------- session ---------------- */
+const S = {
+  phase: 'setup', // setup | running | paused | done
+  total: 0, remaining: 0, endAt: 0, startedAt: 0, activeMs: 0, resumedAt: 0,
+  startWords: 0, startPages: 0, baseWords: 0, baseSentences: 0, lastProgress: 0,
+  maxGained: 0, logged: 0, hot: 0, nukes: 0, heatPhase: 'cool', lastTickSec: -1,
+  wod: null, burning: false, goal: 0, rules: { idle: true, wod: false },
+};
+
+function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); const m = Math.floor(sec / 60), s = sec % 60; return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+function sessionGained() { return Math.max(0, cache.words - S.startWords); }
+function goalProgress() {
+  if (settings.mode === 'screenplay') return { have: Math.max(0, cache.pages - S.startPages), unit: 'pages' };
+  return { have: sessionGained(), unit: 'words' };
+}
+function goalMet() {
+  const { have } = goalProgress();
+  if (S.goal > 0) return have >= S.goal;
+  return cache.words > S.startWords;
+}
+
+function startSession() {
+  if (S.phase === 'running') return;
+  if (S.phase === 'paused') return resume();
+  audio(); // unlock audio on the user's click
+  const mins = clampInt($('#minutes').value, 1, 240, settings.minutes);
+  settings.minutes = mins;
+  const g = Math.max(0, Number($('#goal').value) || 0);
+  if (settings.mode === 'screenplay') settings.goalPages = g; else settings.goal = g;
+  settings.idle = $('#ruleIdle').checked; settings.wod = $('#ruleWod').checked;
+  saveSettings();
+  Object.assign(S, {
+    phase: 'running', total: mins * 60, remaining: mins * 60, startedAt: Date.now(), activeMs: 0, resumedAt: now(),
+    startWords: cache.words, startPages: cache.pages, baseWords: cache.words, baseSentences: cache.sentences,
+    lastProgress: now(), maxGained: 0, logged: 0, hot: 0, nukes: 0, heatPhase: 'cool', lastTickSec: -1,
+    wod: null, goal: g, rules: { idle: settings.idle, wod: settings.wod },
+  });
+  S.endAt = now() + S.total * 1000;
+  sample.hidden = true;
+  renderAll();
+  ed.focus(); placeCaretEnd();
+}
+function pause() {
+  if (S.phase !== 'running' || S.wod) return;
+  S.remaining = Math.max(0, (S.endAt - now()) / 1000);
+  S.activeMs += now() - S.resumedAt;
+  S.phase = 'paused'; heatTarget = 0; setHeatPhase('cool'); alarm.hidden = true;
+  renderAll();
+}
+function resume() {
+  if (S.phase !== 'paused') return;
+  S.phase = 'running'; S.endAt = now() + S.remaining * 1000; S.resumedAt = now(); S.lastProgress = now();
+  renderAll(); ed.focus();
+}
+function endSession(reason) {
+  if (S.phase === 'running') S.activeMs += now() - S.resumedAt;
+  S.phase = 'done'; S.wod = null; heatTarget = 0; setHeatPhase('cool'); alarm.hidden = true;
+  logDaily();
+  renderAll();
+  if (reason) toast(reason);
+}
+function newSession() { S.phase = 'setup'; renderAll(); }
+
+function clampInt(v, lo, hi, d) { v = parseInt(v, 10); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; }
+
+/* meaningful progress cools the page: 5 new words or a finished sentence */
+function onProgress() {
+  if (S.phase !== 'running' || S.burning) return;
+  if (cache.words < S.baseWords) S.baseWords = cache.words;
+  if (cache.sentences < S.baseSentences) S.baseSentences = cache.sentences;
+  if (cache.words - S.baseWords >= 5 || cache.sentences > S.baseSentences) {
+    S.lastProgress = now(); S.baseWords = cache.words; S.baseSentences = cache.sentences;
+  }
+  const g = sessionGained(); if (g > S.maxGained) S.maxGained = g;
+  renderLive();
+}
+
+function setHeatPhase(p) {
+  if (S.heatPhase === p) return;
+  if (p === 'warm' && S.heatPhase === 'cool') S.hot++;
+  S.heatPhase = p;
+  renderLive();
+}
+
+function loop() {
+  let last = now();
+  const frame = () => {
+    const t = now(), dt = (t - last) / 1000; last = t;
+    if (S.phase === 'running' && !S.burning) {
+      if (S.wod) wodFrame(t);
+      else {
+        S.remaining = Math.max(0, (S.endAt - t) / 1000);
+        clock.textContent = fmt(S.remaining);
+        idleFrame(t);
+        if (S.remaining <= 0) timeUp();
+      }
+    }
+    paintHeat(dt);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  setInterval(() => { if (S.phase === 'running') { renderLive(); logDaily(); } }, 1000);
+}
+
+function idleFrame(t) {
+  if (!S.rules.idle) { heatTarget = 0; status('Writing. Idle Nuke is off.'); return; }
+  const h = HEAT[settings.heat] || HEAT.standard;
+  const idle = (t - S.lastProgress) / 1000;
+  const toCool = Math.max(1, 5 - (cache.words - S.baseWords));
+  const cool = `${toCool} more word${toCool === 1 ? '' : 's'} or a finished sentence cools it down.`;
+  if (idle < h.grace) {
+    heatTarget = 0; setHeatPhase('cool'); alarm.hidden = true; status('Cool. Keep going.');
+  } else if (idle < h.grace + h.warm) {
+    heatTarget = 0.12 + 0.6 * ((idle - h.grace) / h.warm);
+    setHeatPhase('warm'); alarm.hidden = true;
+    status('Heating up. ' + cool, true);
+  } else if (idle < h.grace + h.warm + h.crit) {
+    const into = idle - h.grace - h.warm;
+    heatTarget = 0.72 + 0.28 * (into / h.crit);
+    setHeatPhase('crit');
+    const left = Math.ceil(h.crit - into);
+    const sec = Math.floor(into);
+    if (sec !== S.lastTickSec) { S.lastTickSec = sec; tick(into / h.crit); }
+    alarmText.textContent = `White-hot. Erasing in ${left}. ${cool}`;
+    alarm.hidden = false;
+    status(`White-hot. Erasing in ${left}.`, true);
+  } else {
+    S.lastTickSec = -1; alarm.hidden = true;
+    nuke(() => {
+      S.nukes++; S.lastProgress = now(); S.baseWords = 0; S.baseSentences = 0;
+      setHeatPhase('cool');
+      toast('Draft erased. The clock is still running.');
+      renderLive();
+    });
+  }
+}
+
+function timeUp() {
+  clock.textContent = '00:00';
+  if (S.rules.wod && !goalMet() && cache.words > 0) {
+    S.wod = { until: now() + 5000, lastSec: -1 };
+    return;
+  }
+  endSession(goalMet() || S.goal === 0 ? 'Time. Nice work.' : 'Time. Goal missed, but the draft is yours.');
+}
+function wodFrame(t) {
+  if (goalMet()) { alarm.hidden = true; endSession('Made it. Goal met at the buzzer.'); return; }
+  const left = (S.wod.until - t) / 1000;
+  heatTarget = 0.72 + 0.28 * Math.min(1, 1 - left / 5);
+  const sec = Math.ceil(left);
+  if (sec !== S.wod.lastSec) { S.wod.lastSec = sec; tick(1 - left / 5); }
+  const { have, unit } = goalProgress();
+  const haveTxt = unit === 'pages' ? have.toFixed(1) : have;
+  alarmText.textContent = `Write-or-Die: ${haveTxt} of ${S.goal} ${unit}. Erasing in ${Math.max(0, sec)}.`;
+  alarm.hidden = false; S.heatPhase = 'crit';
+  status(`Goal missed. Erasing in ${Math.max(0, sec)}.`, true);
+  if (left <= 0) {
+    alarm.hidden = true;
+    nuke(() => { S.nukes++; endSession('Write-or-Die: the draft burned. Rescued copies are in the side panel.'); });
+  }
+}
+
+function status(msg, hot = false) {
+  if (statusEl.textContent !== msg) statusEl.textContent = msg;
+  statusEl.classList.toggle('hot', hot);
+}
+
+/* ---------------- the burn ---------------- */
+const cvs = $('#embers'), ctx = cvs.getContext('2d');
+let embers = [], emberRaf = 0;
+function sizeCanvas() { const d = Math.min(2, devicePixelRatio || 1); cvs.width = innerWidth * d; cvs.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', sizeCanvas); sizeCanvas();
+function emberLoop() {
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.globalCompositeOperation = 'lighter';
+  embers = embers.filter((p) => (p.life -= 1 / 60) > 0);
+  for (const p of embers) {
+    p.vy -= 0.035; p.vx += (Math.random() - 0.5) * 0.12; p.x += p.vx; p.y += p.vy;
+    const a = Math.max(0, p.life / p.max);
+    const c = heatRGB(Math.min(1, 0.45 + a * 0.55));
+    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + a * 0.5), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  emberRaf = embers.length ? requestAnimationFrame(emberLoop) : 0;
+  if (!emberRaf) ctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+function spawn(x0, x1, y, n) {
+  for (let i = 0; i < n; i++) {
+    const max = 0.6 + Math.random() * 1.1;
+    embers.push({ x: x0 + Math.random() * (x1 - x0), y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 1.8, r: 0.8 + Math.random() * 2.2, life: max, max });
+  }
+  if (!emberRaf) emberRaf = requestAnimationFrame(emberLoop);
+}
+function nuke(done) {
+  if (S.burning) return;
+  S.burning = true; heatTarget = 1;
+  const finish = () => {
+    ed.classList.remove('burning'); ed.style.webkitMaskImage = ''; ed.style.maskImage = '';
+    setText(''); S.burning = false; heatTarget = 0; done && done();
+  };
+  if (reduced || !cache.text) { roar(0.6); finish(); return; }
+  roar(1.8);
+  const sr = stage.getBoundingClientRect();
+  const er = ed.getBoundingClientRect();
+  const top = Math.max(sr.top, er.top), bottom = Math.min(sr.bottom, er.bottom);
+  const span = Math.max(80, bottom - top);
+  const line = document.createElement('div'); line.className = 'burnline';
+  line.style.left = er.left + 'px'; line.style.width = er.width + 'px';
+  document.body.appendChild(line);
+  ed.classList.add('burning');
+  const t0 = now(), dur = 1700;
+  const step = () => {
+    const p = Math.min(1, (now() - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 2);
+    const yView = bottom - e * (span + 30);
+    const yEl = yView - ed.getBoundingClientRect().top;
+    const m = `linear-gradient(to bottom, #000 0, #000 ${Math.max(0, yEl - 26)}px, transparent ${Math.max(0, yEl)}px)`;
+    ed.style.webkitMaskImage = m; ed.style.maskImage = m;
+    line.style.top = yView + 'px'; line.style.opacity = String(1 - Math.max(0, p - 0.85) / 0.15);
+    spawn(er.left, er.right, yView, 7);
+    if (p < 1) requestAnimationFrame(step);
+    else { line.remove(); finish(); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------------- rescue ---------------- */
+function rescue() {
+  const text = cache.text; if (!text.trim()) { toast('Nothing to rescue yet.'); return; }
+  const list = store.get('rescued', []);
+  list.unshift({ at: Date.now(), mode: settings.mode, text, words: cache.words });
+  store.set('rescued', list.slice(0, 20));
+  renderSaved();
+  toast('Rescued a copy. It is in the side panel under Rescued drafts.');
+}
+$('#rescueBtn').addEventListener('click', rescue);
+
+function renderSaved() {
+  const list = store.get('rescued', []);
+  const ul = $('#saved'); ul.textContent = '';
+  $('#savedEmpty').hidden = list.length > 0;
+  list.forEach((r, i) => {
+    const li = document.createElement('li');
+    const d = new Date(r.at);
+    li.innerHTML = `<div class="meta"><span></span><span>${r.words.toLocaleString()} words</span></div><div class="peek"></div>
+      <div class="row"><button type="button" class="btn" data-a="restore">Restore</button><button type="button" class="btn" data-a="dl">Download</button><button type="button" class="btn quiet" data-a="del">Delete</button></div>`;
+    li.querySelector('.meta span').textContent = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    li.querySelector('.peek').textContent = r.text.slice(0, 160);
+    li.addEventListener('click', (e) => {
+      const a = e.target.closest('button') && e.target.closest('button').dataset.a; if (!a) return;
+      if (a === 'restore') {
+        if (S.phase === 'running') { toast('End or pause the session before restoring.'); return; }
+        if (cache.text.trim() && e.target.textContent !== 'Replace page?') { e.target.textContent = 'Replace page?'; return; }
+        settings.mode = r.mode || 'prose'; saveSettings(); applyMode(); setText(r.text); sample.hidden = true; toast('Restored.');
+      } else if (a === 'dl') { download(r.text, r.mode, r.at); }
+      else if (a === 'del') {
+        if (e.target.textContent !== 'Delete for good?') { e.target.textContent = 'Delete for good?'; return; }
+        const l = store.get('rescued', []); l.splice(i, 1); store.set('rescued', l); renderSaved();
+      }
+    });
+    ul.appendChild(li);
+  });
+}
+
+/* ---------------- daily log ---------------- */
+function dayKey(d = new Date()) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function logDaily() {
+  const delta = S.maxGained - S.logged; if (delta <= 0) { renderHistory(); return; }
+  const log = store.get('daily', {}); const k = dayKey(); log[k] = (log[k] || 0) + delta; S.logged = S.maxGained;
+  store.set('daily', log); renderHistory();
+}
+function renderHistory() {
+  const log = store.get('daily', {});
+  $('#hToday').innerHTML = `${(log[dayKey()] || 0).toLocaleString()}<small>words</small>`;
+  let streak = 0; const d = new Date();
+  if (!log[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while (log[dayKey(d)] > 0) { streak++; d.setDate(d.getDate() - 1); }
+  $('#hStreak').innerHTML = `${streak}<small>${streak === 1 ? 'day' : 'days'}</small>`;
+}
+
+/* ---------------- render ---------------- */
+function renderAll() {
+  const p = S.phase;
+  $('#secSetup').hidden = !(p === 'setup');
+  $('#secLive').hidden = p === 'setup';
+  go.textContent = p === 'running' ? 'Pause' : p === 'paused' ? 'Resume' : p === 'done' ? 'New session' : 'Start';
+  go.classList.toggle('primary', p !== 'running');
+  clock.classList.toggle('idle', p === 'setup' || p === 'done');
+  if (p === 'setup') clock.textContent = fmt(clampInt($('#minutes').value, 1, 240, settings.minutes) * 60);
+  if (p === 'paused') { clock.textContent = fmt(S.remaining); status('Paused.'); }
+  if (p === 'setup') status('Ready when you are.');
+  if (p === 'done') status('Session done.');
+  $('#pauseBtn').textContent = p === 'paused' ? 'Resume' : 'Pause';
+  $('#liveBtns').hidden = p === 'done';
+  $('#againBtn').hidden = p !== 'done';
+  $('#liveTitle').textContent = p === 'done' ? 'Session done' : p === 'paused' ? 'Session paused' : 'Session';
+  renderLive();
+}
+function renderLive() {
+  if (S.phase === 'setup') return;
+  const gained = S.phase === 'done' ? S.maxGained : sessionGained();
+  $('#sWritten').innerHTML = `${gained.toLocaleString()}<small>words</small>`;
+  const ms = S.activeMs + (S.phase === 'running' ? now() - S.resumedAt : 0);
+  const mins = Math.max(0.5, ms / 60000);
+  $('#sPace').innerHTML = `${Math.round(gained / mins)}<small>wpm</small>`;
+  $('#sHot').innerHTML = `${S.hot}<small>${S.hot === 1 ? 'time' : 'times'}</small>`;
+  $('#sNuked').innerHTML = `${S.nukes}<small>${S.nukes === 1 ? 'time' : 'times'}</small>`;
+  const { have, unit } = goalProgress();
+  const haveTxt = unit === 'pages' ? have.toFixed(1) : have.toLocaleString();
+  if (S.goal > 0) {
+    $('#goalText').textContent = `${haveTxt} of ${S.goal} ${unit}`;
+    $('#goalBar').style.width = Math.min(100, (have / S.goal) * 100) + '%';
+  } else {
+    $('#goalText').textContent = `${haveTxt} ${unit}, no goal set`;
+    $('#goalBar').style.width = '0%';
+  }
+  const v = $('#verdict');
+  if (S.phase === 'done' && S.goal > 0) {
+    const met = goalMet();
+    v.hidden = false; v.textContent = met ? 'Goal met.' : 'Goal missed.'; v.className = 'verdict ' + (met ? 'met' : 'missed');
+  } else v.hidden = true;
+}
+function renderSetup() {
+  $('#minutes').value = settings.minutes;
+  $('#ruleIdle').checked = settings.idle; $('#ruleWod').checked = settings.wod;
+  for (const c of document.querySelectorAll('#lenChips .chip')) c.setAttribute('aria-pressed', String(Number(c.dataset.min) === Number($('#minutes').value)));
+  const h = HEAT[settings.heat] || HEAT.standard;
+  $('#heatNote').innerHTML = '';
+  $('#heatNote').append(`Heat: ${h.label}. The draft burns after ${h.grace + h.warm + h.crit} seconds without progress. `);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'linkish'; b.textContent = 'Change'; b.addEventListener('click', openSettings);
+  $('#heatNote').append(b);
+  if (S.phase === 'setup') clock.textContent = fmt(settings.minutes * 60);
+}
+
+/* ---------------- setup controls ---------------- */
+$('#lenChips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  $('#minutes').value = c.dataset.min; settings.minutes = Number(c.dataset.min); saveSettings(); renderSetup();
+});
+$('#minutes').addEventListener('input', () => { settings.minutes = clampInt($('#minutes').value, 1, 240, settings.minutes); saveSettings(); renderSetup(); });
+$('#goal').addEventListener('input', () => {
+  const g = Math.max(0, Number($('#goal').value) || 0);
+  if (settings.mode === 'screenplay') settings.goalPages = g; else settings.goal = g; saveSettings();
+});
+$('#ruleIdle').addEventListener('change', (e) => { settings.idle = e.target.checked; saveSettings(); });
+$('#ruleWod').addEventListener('change', (e) => { settings.wod = e.target.checked; saveSettings(); });
+$('#startBtn').addEventListener('click', startSession);
+$('#pauseBtn').addEventListener('click', () => (S.phase === 'paused' ? resume() : pause()));
+$('#endBtn').addEventListener('click', () => {
+  const b = $('#endBtn');
+  if (b.textContent !== 'End now?') { b.textContent = 'End now?'; setTimeout(() => { b.textContent = 'End session'; }, 3000); return; }
+  b.textContent = 'End session'; endSession();
+});
+$('#againBtn').addEventListener('click', newSession);
+go.addEventListener('click', toggleGo);
+function toggleGo() {
+  if (S.phase === 'setup') startSession();
+  else if (S.phase === 'running') pause();
+  else if (S.phase === 'paused') resume();
+  else newSession();
+}
+
+/* ---------------- partner ---------------- */
+const out = $('#out'), src = $('#src');
+let savedRange = null;
+function rememberSelection() {
+  const s = getSelection();
+  if (s.rangeCount && ed.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+}
+document.addEventListener('selectionchange', rememberSelection);
+for (const id of ['#sparkBtn', '#nudgeBtn', '#synBtn']) $(id).addEventListener('mousedown', (e) => e.preventDefault());
+
+function showOut(text, source) {
+  out.classList.remove('empty'); out.textContent = text;
+  src.hidden = false; src.textContent = source;
+}
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+async function claude(system, user, maxTokens = 220) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': settings.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model: settings.model || DEFAULTS.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+  });
+  if (!res.ok) {
+    let msg = `Claude returned an error (${res.status}).`;
+    if (res.status === 401) msg = 'Claude rejected the API key. Check it in Settings.';
+    else if (res.status === 404) msg = 'Claude did not recognize the model name. Check it in Settings.';
+    else if (res.status === 429) msg = 'Claude is rate limiting this key. Try again in a minute.';
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  return (data.content || []).map((c) => c.text || '').join('').trim();
+}
+function draftContext() {
+  const t = cache.text.trim();
+  return t ? t.slice(-3500) : '(The page is empty.)';
+}
+const FORM = () => settings.mode === 'screenplay' ? 'screenplay (Fountain format)' : 'prose piece';
+
+async function partner(kind) {
+  const offline = kind === 'spark'
+    ? pick(settings.mode === 'screenplay' ? SCRIPT_PROMPTS.concat(PROMPTS.slice(0, 6)) : PROMPTS)
+    : pick(settings.mode === 'screenplay' ? SCRIPT_NUDGES.concat(NUDGES.slice(0, 6)) : NUDGES);
+  if (!settings.apiKey) { showOut(offline, kind === 'spark' ? 'Spark' : 'Nudge'); return; }
+  out.classList.add('empty'); out.textContent = kind === 'spark' ? 'Reading your draft...' : 'Reading your last few lines...'; src.hidden = true;
+  const sys = kind === 'spark'
+    ? `You are a sharp writing partner inside a timed focus app. The writer is working on a ${FORM()}. Give exactly one prompt, at most two sentences, that pushes this specific draft forward. Refer to concrete details from the draft. No preamble, no praise, no quotation marks around the whole answer.`
+    : `You are a sharp editor inside a timed focus app. The writer is working on a ${FORM()}. Give exactly one concrete revision to try on the most recent passage, in one sentence. Point at a specific line or detail. No preamble, no praise.`;
+  try {
+    const text = await claude(sys, 'Here is the end of my draft:\n\n' + draftContext());
+    showOut(text || offline, kind === 'spark' ? 'Spark from Claude' : 'Nudge from Claude');
+  } catch (err) {
+    showOut(offline, (kind === 'spark' ? 'Spark' : 'Nudge') + '. ' + (err.message || 'Could not reach Claude.') + ' Showing a built-in one.');
+  }
+}
+$('#sparkBtn').addEventListener('click', () => partner('spark'));
+$('#nudgeBtn').addEventListener('click', () => partner('nudge'));
+
+async function synonyms() {
+  const box = $('#syn'); box.textContent = '';
+  const r = savedRange; const word = r ? r.toString().trim() : '';
+  if (!word || word.length > 40 || word.split(/\s+/).length > 3) { showOut('Select a word in your draft first, then press Synonyms.', 'Synonyms'); return; }
+  let list = [], source = '';
+  if (settings.apiKey) {
+    try {
+      const line = (r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer).closest('#ed > div');
+      const sentence = line ? line.textContent.slice(0, 400) : '';
+      const txt = await claude('Return only a JSON array of 8 short alternatives for the given word as it is used in the given line. Match tense and part of speech. No commentary.', `Word: ${word}\nLine: ${sentence}`, 150);
+      const m = txt.match(/\[[\s\S]*\]/); if (m) list = JSON.parse(m[0]).filter((x) => typeof x === 'string').slice(0, 10);
+      if (list.length) source = 'Claude, in context';
+    } catch {}
+  }
+  if (!list.length) {
+    try {
+      const res = await fetch('https://api.datamuse.com/words?max=12&ml=' + encodeURIComponent(word));
+      if (res.ok) { list = (await res.json()).map((x) => x.word).slice(0, 12); if (list.length) source = 'Datamuse'; }
+    } catch {}
+  }
+  if (!list.length) { list = THESAURUS[word.toLowerCase()] || []; if (list.length) source = 'Built-in'; }
+  if (!list.length) { showOut(`No alternatives found for "${word}".`, 'Synonyms'); return; }
+  showOut(`Alternatives for "${word}". Click one to swap it in.`, 'Synonyms from ' + source);
+  for (const w of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = w;
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      if (!savedRange) return;
+      ed.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange);
+      document.execCommand('insertText', false, w);
+      box.textContent = '';
+    });
+    box.appendChild(b);
+  }
+}
+$('#synBtn').addEventListener('click', synonyms);
+
+/* ---------------- draft actions ---------------- */
+function download(text, mode, at = Date.now()) {
+  const d = new Date(at);
+  const name = `focusforge-${dayKey(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.${mode === 'screenplay' ? 'fountain' : 'txt'}`;
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Downloading ' + name);
+  } catch { toast('This page cannot start downloads here. Use Copy text instead.'); }
+}
+$('#dlBtn').addEventListener('click', () => download(cache.text, settings.mode));
+$('#copyBtn').addEventListener('click', () => {
+  navigator.clipboard.writeText(cache.text).then(() => toast('Copied the draft.'), () => {
+    const r = document.createRange(); r.selectNodeContents(ed); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    toast('Draft selected. Press Ctrl+C to copy.');
+  });
+});
+$('#clearBtn').addEventListener('click', (e) => {
+  if (S.phase === 'running') { toast('Pause the session to clear the page.'); return; }
+  const b = e.currentTarget;
+  if (b.textContent !== 'Clear for good?') { b.textContent = 'Clear for good?'; setTimeout(() => { b.textContent = 'Clear page'; }, 3000); return; }
+  b.textContent = 'Clear page'; setText(''); sample.hidden = true; ed.focus();
+});
+$('#clearSample').addEventListener('click', () => { setText(''); sample.hidden = true; store.set('sampleSeen', true); ed.focus(); });
+
+/* ---------------- settings dialog ---------------- */
+const dlg = $('#settings');
+function buildHeatRadios() {
+  const box = $('#heatRadios'); box.textContent = '';
+  for (const [k, h] of Object.entries(HEAT)) {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="radio" name="heat" value="${k}"><b>${h.label}</b><small>Burns after ${h.grace + h.warm + h.crit} s</small>`;
+    box.appendChild(l);
+  }
+}
+function openSettings() {
+  for (const r of document.querySelectorAll('input[name=heat]')) r.checked = r.value === settings.heat;
+  $('#optSound').checked = settings.sound; $('#optZoom').value = settings.zoom; $('#optTheme').value = settings.theme;
+  $('#optKey').value = settings.apiKey; $('#optModel').value = settings.model;
+  try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+function closeSettings() { try { dlg.close(); } catch { dlg.removeAttribute('open'); } }
+$('#setBtn').addEventListener('click', openSettings);
+document.querySelectorAll('[data-open-settings]').forEach((b) => b.addEventListener('click', openSettings));
+$('#setCancel').addEventListener('click', closeSettings);
+$('#setSave').addEventListener('click', () => {
+  const h = document.querySelector('input[name=heat]:checked'); if (h) settings.heat = h.value;
+  settings.sound = $('#optSound').checked; settings.zoom = Number($('#optZoom').value) || 1; settings.theme = $('#optTheme').value;
+  settings.apiKey = $('#optKey').value.trim(); settings.model = $('#optModel').value.trim() || DEFAULTS.model;
+  saveSettings(); applySettings(); closeSettings(); toast('Settings saved.');
+});
+function applySettings() {
+  root.style.setProperty('--zoom', settings.zoom);
+  if (settings.theme === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
+  $('#keyNote').hidden = !!settings.apiKey;
+  renderSetup();
+}
+
+/* ---------------- chrome ---------------- */
+function toggleRail() { app.classList.toggle('rail-closed'); }
+$('#railBtn').addEventListener('click', toggleRail);
+function fullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  if (!el.requestFullscreen) { toast('Full screen is not available here.'); return; }
+  el.requestFullscreen().catch(() => toast('Full screen is not available here.'));
+}
+$('#fsBtn').addEventListener('click', fullscreen);
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod) return;
+  const k = e.key.toLowerCase();
+  if (k === 'enter') { e.preventDefault(); toggleGo(); }
+  else if (k === 's') { e.preventDefault(); download(cache.text, settings.mode); }
+  else if (k === 'i') { e.preventDefault(); partner('spark'); }
+  else if (k === 'g') { e.preventDefault(); partner('nudge'); }
+  else if (k === '.') { e.preventDefault(); toggleRail(); }
+  else if (k === 'f' && e.shiftKey) { e.preventDefault(); fullscreen(); }
+  else if (k === 'b' || k === 'u') { e.preventDefault(); }
+});
+addEventListener('beforeunload', () => { store.set('draft', { text: cache.text, mode: settings.mode, at: Date.now() }); });
+
+/* ---------------- boot ---------------- */
+const SAMPLE = [
+  'INT. ALL-NIGHT LAUNDROMAT - NIGHT',
+  '',
+  'Fluorescent hum. One dryer turning. RENA (40s) sits on a folding table with a legal pad and a capped pen.',
+  '',
+  'The dryer buzzes. She doesn\'t move.',
+  '',
+  'RENA',
+  '(to the dryer)',
+  'I know. I heard you.',
+  '',
+  'She uncaps the pen. Writes one line. Crosses it out.',
+  '',
+  'Writes it again.',
+].join('\n');
+
+buildHeatRadios();
+const draft = store.get('draft', null);
+if (draft && typeof draft.text === 'string') {
+  if (draft.mode) settings.mode = draft.mode;
+  applyMode(); setText(draft.text);
+} else if (!store.get('sampleSeen', false)) {
+  settings.mode = 'screenplay'; applyMode(); setText(SAMPLE); sample.hidden = false;
+} else { applyMode(); setText(''); }
+if (matchMedia('(max-width: 860px)').matches) app.classList.add('rail-closed');
+applySettings();
+renderSaved(); renderHistory(); renderAll();
+loop();
+})();
+</script>
+</body>
+</html>

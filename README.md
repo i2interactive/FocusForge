@@ -1,44 +1,54 @@
 # FocusForge
-<h2><img width="512" height="512" alt="andrew__troy_httpss mj runDoH716_M8hY_a_sleek_and_minimal_ico_364c6470-81e3-48f6-b2e0-5e6f148c4ca0_0 (1)" src="https://github.com/user-attachments/assets/17e6586f-b32a-4c4d-95de-dba869dfd662" />
-<br>
-<img width="960" height="600" alt="Screenshot 2025-08-17 235111" src="https://github.com/user-attachments/assets/9d67d4a8-4684-44fd-bc65-f0b4b5ad1403" /></h2>
 
-<h2><b>INTRODUCTION:</b></h2>
-What if your writing app didn’t just help you focus… but kept you accountable?
-<br>
+A writing app that keeps you honest. Stop writing and the page heats up. Let it go white-hot and your draft burns.
 
-Meet <b><i>FocusForge</b></i> — a sleek, modern writing Python-based app built for one thing: keeping you in the zone. Set a focus timer, get live inspiration and nudges when you need them, and feel the thrill of Write-or-Die and Idle Nuke modes, where stopping too long means your words go up in smoke. Minimal design, powerful tools, and a touch of creative danger — all in one full-screen experience.
-<br>
+**Try it:** https://i2interactive.github.io/FocusForge/
 
-It’s not just a tool. It’s a challenge. Are you ready to forge your focus?
-<br>
+No install, no account. It runs in your browser and your writing never leaves your machine.
 
-<h2><b>FEATURES:</b></h2>
-Distraction-free, modern workspace (fullscreen by default, collapsible/resizable sidebar)
+## What it does
 
-Focus timer with progress arc, word count, WPM, and word goals
+**Idle Nuke.** Once a session starts, the page watches for progress. Stall and it starts to heat: the text warms, the edges glow, the gauge at the bottom fills. Five new words or a finished sentence cools it back down. Hold-down-a-key tricks don't count. If it reaches white-hot, the draft is erased and the clock keeps running.
 
-<b>Idle Nuke:</b> If you stop writing for too long, a stoplight countdown begins. If you don't start writing again before the timer finishes, FocusForge erases your text without pausing the timer
+**Write-or-Die.** Set a goal in words or pages. If you're short when time runs out, you get five seconds before the draft burns. Hit the goal in those five seconds and you're safe.
 
-<b>Write-or-Die:</b> Set a word count target. If you don't reach your goal by the end of the allotted time, your writing disappears.
+**Rescue a copy.** During any countdown you can save a copy to the side panel. It's an escape hatch, not a cheat code.
 
-Writing Partner: Inspire prompts, Nudges, and quick Thesaurus for selections
+**Prose and screenplay modes.** Screenplay mode formats as you type using [Fountain](https://fountain.io): start a line with `INT.` or `EXT.` for a scene heading, put a character name in caps on its own line, and the dialogue under it lines up on its own. Goals and progress switch to an estimated page count. Downloads save as `.fountain`, which opens in Highland, Fade In, WriterSolo and most other screenwriting apps.
 
-Smart saves: autosave + timestamped Panic Saves to your Documents
+**Writing partner.** Spark gives you a prompt, Nudge gives you one small revision to try, and Synonyms swaps out a selected word. It works offline with a built-in set. Add your own Anthropic API key in Settings and Claude reads the end of your draft, so the prompts are about your actual scene.
 
-Tunable settings for appearance, audio ticks, and behavior (grace windows, speed)
+**Heat settings.** Gentle (60 seconds), Standard (25 seconds) or Brutal (13 seconds) before the burn.
 
-Fast hotkeys: F11 fullscreen, Ctrl+S save, Ctrl+I Inspire, Ctrl+G Nudge, Ctrl+Shift+P panel, Zoom in/out/reset
+Plus: session stats (words, pace, how many times it got hot), a daily word count and streak, autosave, full screen, adjustable text size, and light and dark themes.
 
-<h2><b>INSTALLATION:</b></h2>
-Create a virtual environment. Run FocusForge.bat.
-You'll need the latest version of Python, altgraph, pip, pyinstaller, and pyside6. 
-<br>
+## Shortcuts
 
-Still working out the kinks.
-<br>
+| Keys | Does |
+| --- | --- |
+| Ctrl/Cmd + Enter | Start, pause or resume |
+| Ctrl/Cmd + I | Spark |
+| Ctrl/Cmd + G | Nudge |
+| Ctrl/Cmd + S | Download draft |
+| Ctrl/Cmd + . | Show or hide the side panel |
+| Ctrl/Cmd + Shift + F | Full screen |
 
-Designed with ChatGPT 5.
-<br>
+## Privacy
 
-i2interactive.com
+Everything is stored in your browser's local storage: your draft, settings, stats and rescued copies. Nothing is uploaded. If you add an API key, it's stored the same way and sent only to `api.anthropic.com` when you press Spark, Nudge or Synonyms. Synonyms without a key use the free [Datamuse](https://www.datamuse.com/api/) API, which only receives the selected word.
+
+Clearing your browser data clears FocusForge. Download anything you want to keep.
+
+## Run it yourself
+
+It's one file. Download `index.html` and open it, or fork the repo and turn on GitHub Pages (Settings > Pages > Deploy from branch > `main`, root).
+
+## The original
+
+The first version was a Python desktop app built with PySide6. It's in [`legacy/`](legacy/) if you want it. `legacy/FocusForge.bat` now sets up its own environment on first run.
+
+## License
+
+MIT. Use it, fork it, make it meaner.
+
+Made by Ian Isom at [i2 Interactive](https://i2interactive.com).
